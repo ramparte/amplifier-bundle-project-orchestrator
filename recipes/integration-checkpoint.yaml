@@ -1,0 +1,115 @@
+name: Integration Checkpoint
+description: Comprehensive validation at phase boundaries
+
+context:
+  checkpoint_id: Required - Checkpoint identifier (e.g., IC1, IC2)
+  phase_from: Required - Previous phase
+  phase_to: Required - Next phase
+
+steps:
+  - name: unit-tests
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Run all unit tests for checkpoint {{checkpoint_id}}.
+      
+      Validate:
+      - All tests pass
+      - Coverage ≥90%
+      - No flaky tests
+      
+      Collect evidence in test-results/{{checkpoint_id}}/unit-tests/
+  
+  - name: integration-tests
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Run integration tests for checkpoint {{checkpoint_id}}.
+      
+      Validate:
+      - Cross-component interactions work
+      - Data flows correctly
+      - State synchronization works
+      
+      Collect evidence in test-results/{{checkpoint_id}}/integration/
+  
+  - name: browser-automation
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Run browser automation tests using amplifier-bundle-browser.
+      
+      Execute user flows end-to-end:
+      - Create/read/update/delete operations
+      - Multi-user collaboration scenarios
+      - Edge cases and error handling
+      
+      Use browser-debugger to capture state.
+      Collect evidence in test-results/{{checkpoint_id}}/browser/
+  
+  - name: visual-regression
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Run visual regression tests using ux-analyzer.
+      
+      Compare current screenshots to baselines:
+      - All major UI states
+      - Component variations
+      - Responsive layouts
+      
+      Threshold: ≥95% similarity
+      Collect evidence in test-results/{{checkpoint_id}}/visual/
+  
+  - name: performance-benchmarks
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Run performance benchmarks.
+      
+      Validate:
+      - Edit latency <100ms (p95)
+      - Render time <16ms (60fps)
+      - Load time acceptable
+      
+      Collect evidence in test-results/{{checkpoint_id}}/performance/
+  
+  - name: regression-suite
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Run complete regression suite.
+      
+      Validate:
+      - All previous features still work
+      - No regressions introduced
+      - Quality metrics maintained
+      
+      Collect evidence in test-results/{{checkpoint_id}}/regression/
+  
+  - name: generate-report
+    agent: project-orchestrator:integration-validator
+    instruction: |
+      Generate integration checkpoint report.
+      
+      Include:
+      - All test results
+      - Quality metrics
+      - Evidence links
+      - Verdict (PASS/FAIL)
+      - Blocking issues (if any)
+      
+      Output: test-results/{{checkpoint_id}}/CHECKPOINT_REPORT.md
+  
+  - approval:
+      prompt: "Review checkpoint report. Approve transition from {{phase_from}} to {{phase_to}}?"
+      
+  - name: update-phase
+    agent: project-orchestrator:phase-coordinator
+    instruction: |
+      Transition from {{phase_from}} to {{phase_to}}.
+      
+      Use project_state tool:
+      1. Mark {{phase_from}} complete
+      2. Set current phase to {{phase_to}}
+      3. Log checkpoint passage
+      4. Create phase transition handoff
+
+output:
+  checkpoint_report: test-results/{{checkpoint_id}}/CHECKPOINT_REPORT.md
+  verdict: PASS/FAIL
+  next_phase: "{{phase_to}}"

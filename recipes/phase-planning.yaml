@@ -1,0 +1,72 @@
+name: Phase Planning with Validation
+description: Plan next phase with antagonistic validation to catch gaps
+
+context:
+  phase_name: Required - Name of the phase (e.g., "Phase 3: Text Formatting")
+  feature_count: Optional - Expected number of features
+
+steps:
+  - name: antagonistic-validation
+    agent: project-orchestrator:validation-architect
+    instruction: |
+      Run antagonistic validation for {{phase_name}}.
+      
+      Execute 6-phase validation process:
+      1. Feature Extraction & Gap Analysis (4h)
+      2. User Journey Validation (4h)
+      3. Competitor Comparison (3h)
+      4. Specification Quality Audit (4h) - TESTABLE framework
+      5. Red Team Session (4h) - 5 adversarial roles
+      6. Synthesis & Verdict (2h)
+      
+      Output:
+      - VALIDATION_REPORT.md
+      - VALIDATION_ACTIONS.md (gaps to fix)
+      - Verdict: PASS / CONDITIONAL PASS / FAIL
+  
+  - approval:
+      prompt: "Review validation report. Ready to proceed?"
+      
+  - name: fix-gaps
+    agent: foundation:zen-architect
+    instruction: |
+      Address CRITICAL and MEDIUM gaps from validation report.
+      
+      For each gap:
+      1. Analyze root cause
+      2. Design solution
+      3. Create specification
+      4. Update feature inventory
+      
+      Document fixes in VALIDATION_FIXES.md
+  
+  - name: create-phase-plan
+    agent: project-orchestrator:project-planner
+    instruction: |
+      Create detailed plan for {{phase_name}}.
+      
+      Break down into:
+      - Feature groups (5-10 features each)
+      - Dependencies between groups
+      - Estimated timeline
+      - Integration checkpoints
+      - Placeholder expansion points
+      
+      Output: .longbuilder/phases/{{phase_name}}/plan.md
+  
+  - name: update-state
+    agent: project-orchestrator:phase-coordinator
+    instruction: |
+      Update project state for {{phase_name}}.
+      
+      Use project_state tool:
+      1. Set current phase
+      2. Initialize feature statuses
+      3. Log phase start
+      4. Set next action
+      5. Create handoff
+
+output:
+  validation_report: VALIDATION_REPORT.md
+  phase_plan: .longbuilder/phases/{{phase_name}}/plan.md
+  summary: Phase {{phase_name}} validated and planned

@@ -1,0 +1,114 @@
+name: Feature Development Cycle
+description: Complete feature workflow from spec to merge with quality gates
+
+context:
+  feature_id: Required - Feature ID (e.g., F-101)
+  feature_name: Required - Feature name
+  phase: Optional - Current phase
+
+steps:
+  - name: test-specification
+    agent: project-orchestrator:validation-architect
+    instruction: |
+      Write test specification for {{feature_id}}: {{feature_name}}.
+      
+      Create declarative test spec with 3 validation layers:
+      1. Behavior - DOM/UI checks
+      2. State - Backend state validation
+      3. Visual - Screenshot comparison
+      
+      Output: tests/features/{{feature_id}}.yaml
+      
+      Use browser tools:
+      - agent-browser for actions
+      - browser-debugger for state capture
+      - ux-analyzer for visual validation
+  
+  - name: test-validation
+    agent: project-orchestrator:validation-architect
+    instruction: |
+      Validate test spec for {{feature_id}} using mutation testing.
+      
+      Process:
+      1. Inject bugs (remove functionality, apply wrong values)
+      2. Run tests - should FAIL
+      3. If tests pass with bugs present, fix tests
+      4. Document validation results
+      
+      Only proceed if tests catch injected bugs.
+  
+  - name: design-review
+    agent: foundation:zen-architect
+    instruction: |
+      Review design for {{feature_id}}: {{feature_name}}.
+      
+      Analyze:
+      - Architecture alignment
+      - Component boundaries
+      - Integration points
+      - Simplicity opportunities
+      
+      Output: Design approval or recommendations
+  
+  - name: implementation
+    agent: deliberate-development:deliberate-implementer
+    instruction: |
+      Implement {{feature_id}}: {{feature_name}} using TDD.
+      
+      Test spec: tests/features/{{feature_id}}.yaml
+      
+      TDD cycle:
+      1. RED - Run test, watch it fail
+      2. GREEN - Implement minimal code to pass
+      3. REFACTOR - Clean up code
+      4. Repeat for all test cases
+  
+  - name: quality-validation
+    agent: project-orchestrator:quality-gate-enforcer
+    instruction: |
+      Validate {{feature_id}} against Level 2 quality gates.
+      
+      Check:
+      - Test coverage ≥90%
+      - Integration tests pass
+      - Browser tests in 2+ browsers
+      - Performance <100ms p95
+      - Edge cases tested
+      
+      Use browser tools for full-stack validation.
+      
+      Collect evidence in evidence/level-2/{{feature_id}}/
+  
+  - name: review
+    agent: foundation:zen-architect
+    instruction: |
+      Code review for {{feature_id}}.
+      
+      Check:
+      - Code quality
+      - Test quality
+      - Documentation
+      - No unnecessary complexity
+      
+      Output: Approval or revision requests
+
+  - approval:
+      prompt: "Feature {{feature_id}} ready to merge?"
+      
+  - name: merge
+    agent: foundation:git-ops
+    instruction: |
+      Merge {{feature_id}}: {{feature_name}}.
+      
+      Create commit with proper message including:
+      - Feature description
+      - Files changed
+      - Tests added
+      - Quality gates passed
+      
+      Update feature status to complete.
+
+output:
+  feature_status: complete
+  evidence_path: evidence/level-2/{{feature_id}}/
+  summary: Feature {{feature_id}} implemented, validated, and merged

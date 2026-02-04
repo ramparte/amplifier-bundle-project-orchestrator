@@ -1,0 +1,21 @@
+bundle:
+  name: project-orchestrator-behavior
+  version: 1.0.0
+  description: Core project orchestration capabilities
+
+tools:
+  - module: tool-project-state
+    source: project-orchestrator:modules/tool-project-state
+
+agents:
+  include:
+    - project-orchestrator:agents/project-planner
+    - project-orchestrator:agents/session-orchestrator
+    - project-orchestrator:agents/phase-coordinator
+    - project-orchestrator:agents/validation-architect
+    - project-orchestrator:agents/integration-validator
+    - project-orchestrator:agents/quality-gate-enforcer
+
+context:
+  include:
+    - project-orchestrator:context/orchestrator-awareness.md
