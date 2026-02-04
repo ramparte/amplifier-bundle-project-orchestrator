@@ -9,12 +9,12 @@ tools:
 
 agents:
   include:
-    - project-orchestrator:agents/project-planner
-    - project-orchestrator:agents/session-orchestrator
-    - project-orchestrator:agents/phase-coordinator
-    - project-orchestrator:agents/validation-architect
-    - project-orchestrator:agents/integration-validator
-    - project-orchestrator:agents/quality-gate-enforcer
+    - project-orchestrator:project-planner
+    - project-orchestrator:session-orchestrator
+    - project-orchestrator:phase-coordinator
+    - project-orchestrator:validation-architect
+    - project-orchestrator:integration-validator
+    - project-orchestrator:quality-gate-enforcer
 
 context:
   include:
