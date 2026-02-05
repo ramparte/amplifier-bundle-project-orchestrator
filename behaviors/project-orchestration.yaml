@@ -1,0 +1,114 @@
+---
+behavior:
+  name: project-orchestration
+  description: Natural language project management with phase execution
+  version: 2.0.0
+
+includes:
+  agents:
+    - project-orchestrator:project-status
+    - project-orchestrator:project-coordinator
+    - project-orchestrator:project-planner
+    - project-orchestrator:session-orchestrator
+    - project-orchestrator:phase-coordinator
+    - project-orchestrator:validation-architect
+    - project-orchestrator:integration-validator
+    - project-orchestrator:quality-gate-enforcer
+  
+  recipes:
+    - name: phase-execution
+      path: project-orchestrator:recipes/phase-execution.yaml
+    - name: feature-cycle
+      path: project-orchestrator:recipes/feature-cycle.yaml
+    - name: phase-planning
+      path: project-orchestrator:recipes/phase-planning.yaml
+    - name: project-kickoff
+      path: project-orchestrator:recipes/project-kickoff.yaml
+    - name: integration-checkpoint
+      path: project-orchestrator:recipes/integration-checkpoint.yaml
+  
+  tools:
+    - module: tool-project-state
+      source: project-orchestrator:modules/tool-project-state
+  
+  context:
+    - project-orchestrator:context/orchestration-guide.md
+    - project-orchestrator:context/orchestrator-awareness.md
+---
+
+# Project Orchestration Behavior
+
+Adds natural language project management capabilities to any bundle.
+
+## What This Provides
+
+**Natural language commands:**
+- "where are we?" → project status
+- "do phase X" → execute all tasks in phase X
+- "continue" → resume from current state
+
+**Fresh sessions per task:**
+- Each task executes in isolated session (context_depth: none)
+- Prevents context degradation
+- Better reasoning quality
+
+**Approval gates:**
+- Before phase execution begins
+- After phase completes
+- Strategic checkpoints, not micromanagement
+
+**State persistence:**
+- Progress saved to .project/state.json
+- Resume anytime, across sessions
+- Complete audit trail
+
+## Usage
+
+**Standalone:**
+```bash
+amplifier bundle use project-orchestrator
+```
+
+**Composed with your bundle:**
+```yaml
+# In my-amplifier/bundle.md or other bundle
+includes:
+  behaviors:
+    - git+https://github.com/ramparte/amplifier-bundle-project-orchestrator@main#subdirectory=behaviors/project-orchestration.yaml
+```
+
+**In a session:**
+```
+> where are we on word?
+> do phase 1
+> continue
+```
+
+## Requirements
+
+Your project needs a state file at one of:
+- .project/state.json (recommended)
+- .longbuilder/state/project_state.json (legacy)
+
+Minimal structure:
+```json
+{
+  "project_name": "MyProject",
+  "current_phase": "Phase 1",
+  "phases": {
+    "Phase 1": {
+      "status": "in_progress",
+      "tasks": [
+        {
+          "id": "P1.1",
+          "description": "Task description",
+          "status": "pending",
+          "path": "src/feature.ts"
+        }
+      ]
+    }
+  }
+}
+```
+
+See context/orchestration-guide.md for complete documentation.

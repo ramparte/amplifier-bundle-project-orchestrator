@@ -1,0 +1,283 @@
+name: "phase-execution"
+description: "Execute all pending tasks in a phase with fresh isolated sessions per task"
+version: "1.0.0"
+tags: ["phase-execution", "project-orchestrator", "task-management", "isolated-sessions"]
+
+mode: "staged"
+
+context:
+  phase: ""  # Required: phase name to execute (e.g., "phase-1")
+  max_tasks: 50  # Optional: maximum number of tasks to process in this execution
+  stop_on_failure: false  # Optional: if true, stop execution on first task failure
+
+stages:
+  - name: "load-tasks"
+    description: "Locate project state and load pending tasks for the phase"
+    steps:
+      - id: "find-state-file"
+        agent: "self"
+        prompt: |
+          Find the project state file by checking these locations in order:
+          1. .project/state.json
+          2. .longbuilder/state/project_state.json
+          
+          Use the read_file or bash tool to check which file exists.
+          Return ONLY the file path that exists, or "NOT_FOUND" if neither exists.
+        output: "state_file_location"
+        timeout: 60
+        on_error: "fail"
+      
+      - id: "load-pending-tasks"
+        agent: "self"
+        prompt: |
+          Read the project state file at: {{state_file_location}}
+          
+          Extract all tasks for phase "{{phase}}" that have status "pending" or "in_progress".
+          Limit to the first {{max_tasks}} tasks.
+          
+          Return a JSON array of task objects with fields: id, description, path, status
+          
+          If no pending tasks found, return an empty array: []
+          
+          Example output format:
+          [
+            {"id": "task-1", "description": "Implement feature X", "path": "src/feature.py", "status": "pending"},
+            {"id": "task-2", "description": "Add tests for Y", "path": "tests/test_y.py", "status": "pending"}
+          ]
+        output: "pending_tasks"
+        parse_json: true
+        timeout: 120
+        on_error: "fail"
+      
+      - id: "validate-tasks-loaded"
+        agent: "self"
+        prompt: |
+          Validate the loaded tasks:
+          - State file: {{state_file_location}}
+          - Phase: {{phase}}
+          - Tasks loaded: {{pending_tasks}}
+          
+          Count the number of tasks and provide a brief summary.
+          If no tasks were found, explain that phase "{{phase}}" has no pending tasks.
+          
+          Output format: "Loaded X tasks for phase {{phase}}"
+        output: "task_validation_summary"
+        timeout: 30
+        on_error: "fail"
+
+  - name: "execute-tasks"
+    description: "Execute each task in a fresh isolated session"
+    approval_required: true
+    approval_prompt: |
+      Ready to execute tasks for phase: {{phase}}
+      
+      {{task_validation_summary}}
+      
+      Each task will be executed with:
+      - Agent: foundation:zen-architect (ARCHITECT mode)
+      - Context: Fresh isolated session (context_depth: none)
+      - Timeout: 30 minutes per task
+      - Verification: Automated test run after execution
+      
+      Approve to begin sequential task execution?
+    steps:
+      - id: "execute-all-tasks"
+        foreach: "{{pending_tasks}}"
+        parallel: false
+        steps:
+          - id: "exec-task"
+            agent: "foundation:zen-architect"
+            mode: "ARCHITECT"
+            context_depth: "none"
+            prompt: |
+              Execute this task for phase {{phase}}:
+              
+              **Task ID:** {{item.id}}
+              **Description:** {{item.description}}
+              **File Path:** {{item.path}}
+              
+              **Requirements:**
+              1. Implement the task according to the description
+              2. Follow project coding standards and best practices
+              3. Write or update tests as appropriate
+              4. Verify the implementation works correctly
+              5. Clean up any debugging artifacts or temporary code
+              
+              **Deliverables:**
+              - Completed implementation at {{item.path}}
+              - Tests written/updated and passing
+              - Clear summary of changes made
+              
+              Work independently and provide a comprehensive summary when complete.
+            output: "result_{{item.id}}"
+            timeout: 1800
+            on_error: "continue"
+          
+          - id: "verify-task"
+            agent: "self"
+            prompt: |
+              Verify task {{item.id}} by running relevant tests.
+              
+              Task path: {{item.path}}
+              Task result: {{result_{{item.id}}}}
+              
+              Use bash to run appropriate tests:
+              - For JavaScript/TypeScript: npm test -- {{item.path}}
+              - For Python: pytest {{item.path}} -v
+              - If no tests exist, note that manual verification is needed
+              
+              Return verification status:
+              - "PASSED" if tests run successfully
+              - "FAILED: [reason]" if tests failed
+              - "MANUAL_VERIFICATION_NEEDED" if no automated tests
+            output: "verification_{{item.id}}"
+            timeout: 600
+            on_error: "continue"
+          
+          - id: "update-state"
+            agent: "self"
+            prompt: |
+              Update the project state file at {{state_file_location}}
+              
+              For phase "{{phase}}", task "{{item.id}}":
+              1. Change status from "{{item.status}}" to "completed"
+              2. Set completed_at timestamp to current UTC time
+              3. Add execution_result with summary from {{result_{{item.id}}}}
+              
+              Use bash with jq to update the JSON file atomically:
+              ```bash
+              TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+              jq --arg phase "{{phase}}" \
+                 --arg task_id "{{item.id}}" \
+                 --arg timestamp "$TIMESTAMP" \
+                 '.phases[$phase].tasks |= map(
+                   if .id == $task_id then
+                     .status = "completed" |
+                     .completed_at = $timestamp
+                   else . end
+                 )' "{{state_file_location}}" > "{{state_file_location}}.tmp"
+              mv "{{state_file_location}}.tmp" "{{state_file_location}}"
+              ```
+              
+              Confirm the update with: "Task {{item.id}} marked complete"
+            output: "state_update_{{item.id}}"
+            timeout: 60
+            on_error: "continue"
+
+  - name: "phase-completion"
+    description: "Summarize execution and update phase status"
+    approval_required: true
+    approval_prompt: |
+      All tasks processed for phase: {{phase}}
+      
+      Review the execution results and approve to mark the phase as complete.
+      This will update the phase status in the project state file.
+    steps:
+      - id: "summarize-phase-execution"
+        agent: "foundation:zen-architect"
+        mode: "ANALYZE"
+        prompt: |
+          Analyze and summarize the phase execution results.
+          
+          **Phase:** {{phase}}
+          **Tasks Executed:** {{pending_tasks}}
+          
+          Review all task execution results and verification statuses from the previous stage.
+          Look for patterns in:
+          - Task results: {{result_*}}
+          - Verification outcomes: {{verification_*}}
+          - State updates: {{state_update_*}}
+          
+          Provide a comprehensive summary with:
+          
+          **1. Completed Successfully**
+          List each task ID with a one-line summary of what was implemented
+          
+          **2. Failed or Issues**
+          List any tasks that failed verification or encountered problems
+          
+          **3. Overall Assessment**
+          - Total tasks attempted: X
+          - Successfully completed: Y
+          - Failed or need attention: Z
+          - Phase completion percentage
+          
+          **4. Test Results**
+          Summary of verification outcomes
+          
+          **5. Recommendations**
+          - Should this phase be marked complete?
+          - Are there follow-up tasks needed?
+          - Any blockers or concerns for next phase?
+          
+          Be specific and actionable.
+        output: "phase_execution_summary"
+        timeout: 300
+      
+      - id: "update-phase-status"
+        agent: "self"
+        prompt: |
+          Update the phase status in {{state_file_location}}
+          
+          Phase: {{phase}}
+          Summary: {{phase_execution_summary}}
+          
+          Use bash with jq to:
+          1. Count total and completed tasks for phase "{{phase}}"
+          2. Update phase.completed_tasks and phase.total_tasks
+          3. If all tasks complete: set phase.status = "completed", add phase.completed_at
+          4. If partial complete: set phase.status = "in_progress", update phase.updated_at
+          
+          Bash script:
+          ```bash
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          COMPLETED=$(jq -r --arg phase "{{phase}}" \
+            '.phases[$phase].tasks | map(select(.status == "completed")) | length' \
+            "{{state_file_location}}")
+          TOTAL=$(jq -r --arg phase "{{phase}}" \
+            '.phases[$phase].tasks | length' \
+            "{{state_file_location}}")
+          
+          jq --arg phase "{{phase}}" \
+             --argjson completed "$COMPLETED" \
+             --argjson total "$TOTAL" \
+             --arg timestamp "$TIMESTAMP" '
+            .phases[$phase].completed_tasks = $completed |
+            .phases[$phase].total_tasks = $total |
+            if $completed == $total then
+              .phases[$phase].status = "completed" |
+              .phases[$phase].completed_at = $timestamp
+            else
+              .phases[$phase].status = "in_progress" |
+              .phases[$phase].updated_at = $timestamp
+            end
+          ' "{{state_file_location}}" > "{{state_file_location}}.tmp"
+          mv "{{state_file_location}}.tmp" "{{state_file_location}}"
+          
+          echo "Phase {{phase}}: $COMPLETED/$TOTAL tasks completed"
+          ```
+          
+          Return the final status message.
+        output: "phase_status_update"
+        timeout: 60
+        on_error: "fail"
+      
+      - id: "final-report"
+        agent: "self"
+        prompt: |
+          Generate the final phase execution report.
+          
+          **Phase:** {{phase}}
+          **Status Update:** {{phase_status_update}}
+          **Execution Summary:** {{phase_execution_summary}}
+          
+          Create a final report with:
+          1. Phase name and completion status
+          2. Execution timestamp
+          3. Tasks completed (count and list)
+          4. Overall outcome
+          5. Next recommended actions
+          
+          Format as a clean, readable summary.
+        output: "final_execution_report"
+        timeout: 120
