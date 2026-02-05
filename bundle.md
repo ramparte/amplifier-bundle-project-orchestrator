@@ -17,7 +17,7 @@ includes:
   - module: git+https://github.com/ramparte/amplifier-ux-analyzer@main
   
   # Development methodology
-  - bundle: git+https://github.com/microsoft/amplifier-bundle-deliberate-development@main
+  - bundle: git+https://github.com/ramparte/amplifier-bundle-deliberate-development@main
   
   # Recipe execution system
   - bundle: git+https://github.com/microsoft/amplifier-bundle-recipes@main
@@ -82,7 +82,7 @@ includes:
   - module: git+https://github.com/ramparte/amplifier-ux-analyzer@main
   
   # Development methodology
-  - bundle: git+https://github.com/microsoft/amplifier-bundle-deliberate-development@main
+  - bundle: git+https://github.com/ramparte/amplifier-bundle-deliberate-development@main
   
   # Foundation agents
   - bundle: git+https://github.com/microsoft/amplifier-foundation@main
