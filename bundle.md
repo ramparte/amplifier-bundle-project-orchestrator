@@ -7,14 +7,18 @@ bundle:
   repository: https://github.com/ramparte/amplifier-bundle-project-orchestrator
   license: MIT
 
+tools:
+  - module: browser-debugger
+    source: git+https://github.com/ramparte/amplifier-browser-debugger@main
+  - module: ux-analyzer
+    source: git+https://github.com/ramparte/amplifier-ux-analyzer@main
+
 includes:
   # Foundation base capabilities
   - bundle: git+https://github.com/microsoft/amplifier-foundation@main
   
   # Browser automation tools
   - bundle: git+https://github.com/ramparte/amplifier-bundle-browser@main
-  - module: git+https://github.com/ramparte/amplifier-browser-debugger@main
-  - module: git+https://github.com/ramparte/amplifier-ux-analyzer@main
   
   # Development methodology
   - bundle: git+https://github.com/ramparte/amplifier-bundle-deliberate-development@main
@@ -23,7 +27,7 @@ includes:
   - bundle: git+https://github.com/microsoft/amplifier-bundle-recipes@main
   
   # Project orchestration behavior (v2.0 with natural language)
-  - behavior: project-orchestrator:behaviors/project-orchestration
+  - bundle: project-orchestrator:behaviors/project-orchestration
 ---
 
 # Project Orchestrator
